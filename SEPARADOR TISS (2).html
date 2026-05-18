@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="pt-br">
+<html lang="pt-pt">
 <head>
     <meta charset="UTF-8">
-    <title>Separador TISS - Numeração Segura</title>
+    <title>Separador TISS - Numeração Global</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
     <script src="https://unpkg.com/pdf-lib/dist/pdf-lib.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -20,7 +20,7 @@
 
 <div class="card">
     <h2>Separador TISS Pro 🚀</h2>
-    <p style="color: #888; font-size: 0.85em;">Nomes espaçados + Numeração Dinâmica</p>
+    <p style="color: #888; font-size: 0.85em;">Nomes espaçados + Numeração Global Contínua</p>
     
     <input type="file" id="pdfInput" accept="application/pdf">
     
@@ -28,7 +28,7 @@
     <input type="number" id="startNum" value="250">
     
     <button id="execBtn">PROCESSAR E GERAR ZIP</button>
-    <div id="log">Aguardando arquivo...</div>
+    <div id="log">A aguardar ficheiro...</div>
 </div>
 
 <script>
@@ -36,14 +36,14 @@
 
     document.getElementById('execBtn').addEventListener('click', async () => {
         const fileInput = document.getElementById('pdfInput');
-        if (!fileInput.files[0]) return alert("Selecione o PDF");
+        if (!fileInput.files[0]) return alert("Seleciona o ficheiro PDF");
 
         const btn = document.getElementById('execBtn');
         const log = document.getElementById('log');
         const numInicial = parseInt(document.getElementById('startNum').value) || 250;
         
         btn.disabled = true;
-        log.innerText = "Lendo páginas...\n";
+        log.innerText = "A ler páginas...\n";
 
         try {
             const arrayBuffer = await fileInput.files[0].arrayBuffer();
@@ -55,7 +55,7 @@
                 const textContent = await page.getTextContent();
                 const blocos = textContent.items.map(item => item.str.trim());
                 
-                let nomeEncontrado = "NOME_NAO_IDENTIFICADO";
+                let nomeEncontrado = "NOME NAO IDENTIFICADO";
 
                 const idxRotulo = blocos.findIndex(s => s === "10 - Nome");
                 
@@ -69,31 +69,36 @@
                 if (!mapaPacientes[nomeEncontrado]) mapaPacientes[nomeEncontrado] = [];
                 mapaPacientes[nomeEncontrado].push(i - 1);
                 
-                if (i % 20 === 0) log.innerText = `Analisando: ${i}/${pdfReader.numPages} páginas...`;
+                if (i % 20 === 0) log.innerText = `A analisar: ${i}/${pdfReader.numPages} páginas...`;
             }
 
             await pdfReader.destroy();
 
-            log.innerText += `\nGerando arquivos a partir do _PD${numInicial}...\n`;
+            log.innerText += `\nA gerar ficheiros a partir do _PD${numInicial}...\n`;
             const pdfDoc = await PDFLib.PDFDocument.load(arrayBuffer.slice(0));
             const zip = new JSZip();
 
+            // Contador Global posicionado fora do ciclo de pacientes para numeração contínua
+            let contadorGlobal = numInicial; 
+
             for (const [nome, indices] of Object.entries(mapaPacientes)) {
-                // Mantém os espaços naturais e remove caracteres que quebram arquivos
+                // Mantém os espaços naturais entre os nomes
                 const nomeBase = nome.replace(/[^a-zA-ZÀ-Ÿ\s]/g, '').trim().replace(/\s+/g, ' ').toUpperCase();
                 
                 for (let j = 0; j < indices.length; j++) {
                     const idxPaginaNoPdf = indices[j];
-                    // Soma o número inicial (ex: 250) com o índice da página atual do paciente
-                    const numPD = numInicial + j; 
                     
                     const newPdf = await PDFLib.PDFDocument.create();
                     const [copiedPage] = await newPdf.copyPages(pdfDoc, [idxPaginaNoPdf]);
                     newPdf.addPage(copiedPage);
                     const bytes = await newPdf.save();
                     
-                    const nomeFinal = `${nomeBase}_PD${numPD}.pdf`;
+                    // Concatenação com o contador global
+                    const nomeFinal = `${nomeBase}_PD${contadorGlobal}.pdf`;
                     zip.file(nomeFinal, bytes);
+                    
+                    // Incremento sequencial ininterrupto para a próxima iteração
+                    contadorGlobal++; 
                 }
             }
 
@@ -103,7 +108,7 @@
             link.download = "GUIAS_INDIVIDUAIS_SEPARADAS.zip";
             link.click();
             
-            log.innerText += "\n✅ SUCESSO! ZIP Baixado.";
+            log.innerText += "\n✅ SUCESSO! ZIP Transferido.";
         } catch (e) {
             log.innerText += "\n❌ ERRO: " + e.message;
         } finally {
